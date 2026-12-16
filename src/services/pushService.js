@@ -6,12 +6,24 @@ const webpush = require("web-push");
 
 let configured = false;
 
+const cleanEnv = (value) => {
+  if (!value) return "";
+  const trimmed = String(value).trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+};
+
 const configureWebPush = () => {
-  const publicKey = process.env.VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const publicKey = cleanEnv(process.env.VAPID_PUBLIC_KEY);
+  const privateKey = cleanEnv(process.env.VAPID_PRIVATE_KEY);
   const subject =
-    process.env.VAPID_SUBJECT ||
-    process.env.CLIENT_URL ||
+    cleanEnv(process.env.VAPID_SUBJECT) ||
+    cleanEnv(process.env.CLIENT_URL) ||
     "mailto:admin@voltreserve.local";
 
   if (!publicKey || !privateKey) {
@@ -19,9 +31,15 @@ const configureWebPush = () => {
     return false;
   }
 
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  configured = true;
-  return true;
+  try {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+    configured = true;
+    return true;
+  } catch (error) {
+    configured = false;
+    console.error("Web Push VAPID setup failed:", error.message);
+    return false;
+  }
 };
 
 export const isPushConfigured = () => {

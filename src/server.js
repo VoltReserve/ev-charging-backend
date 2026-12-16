@@ -1,5 +1,5 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
 import cors from "cors";
 import connectDB from "./config/db.js";
 import { startBookingStatusJob } from "./jobs/bookingStatusJob.js";
@@ -10,8 +10,6 @@ import chargerRoutes from "./routes/chargerRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import pushRoutes from "./routes/pushRoutes.js";
 import { isPushConfigured } from "./services/pushService.js";
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;

@@ -123,6 +123,7 @@ export const getChargerUtilization = async () => {
 };
 
 const formatBookingRow = (booking) => ({
+  id: booking._id,
   bookingId: booking.bookingId,
   station: booking.stationId?.stationName || "—",
   charger: booking.chargerId?.chargerCode || "—",

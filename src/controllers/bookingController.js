@@ -337,7 +337,7 @@ export const cancelBooking = async (req, res) => {
       payload: buildNotification({
         title: "Booking cancelled",
         body: `${booking.bookingId} has been cancelled`,
-        url: "/book/station",
+        url: "/book/my-bookings",
         tag: `booking-cancelled-${booking.bookingId}`,
         data: { bookingId: booking.bookingId },
       }),
@@ -348,7 +348,7 @@ export const cancelBooking = async (req, res) => {
       payload: buildNotification({
         title: "Booking cancelled",
         body: `${booking.bookingId} was cancelled by the user`,
-        url: "/admin/bookings",
+        url: "/admin/bookings?status=cancelled",
         tag: `admin-booking-cancelled-${booking.bookingId}`,
         data: { bookingId: booking.bookingId },
       }),
@@ -358,6 +358,78 @@ export const cancelBooking = async (req, res) => {
       success: true,
       message: "Booking cancelled successfully",
       booking: {
+        bookingId: booking.bookingId,
+        status: booking.status,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const adminCancelBooking = async (req, res) => {
+  try {
+    await updateBookingStatuses();
+
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID",
+      });
+    }
+
+    const booking = await Booking.findById(id);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    if (!["Upcoming", "Active"].includes(booking.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Only upcoming or active bookings can be cancelled",
+      });
+    }
+
+    booking.status = "Cancelled";
+    await booking.save();
+
+    void sendPushToOwner({
+      role: "user",
+      ownerId: booking.userId,
+      payload: buildNotification({
+        title: "Booking cancelled by admin",
+        body: `${booking.bookingId} was cancelled. The slot is now free.`,
+        url: "/book/my-bookings",
+        tag: `booking-admin-cancelled-${booking.bookingId}`,
+        data: { bookingId: booking.bookingId },
+      }),
+    });
+
+    void sendPushToRole({
+      role: "admin",
+      payload: buildNotification({
+        title: "Booking cancelled",
+        body: `${booking.bookingId} was cancelled by an admin`,
+        url: "/admin/bookings?status=cancelled",
+        tag: `admin-booking-cancelled-${booking.bookingId}`,
+        data: { bookingId: booking.bookingId },
+      }),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Booking cancelled successfully. The time slot is now free.",
+      booking: {
+        id: booking._id,
         bookingId: booking.bookingId,
         status: booking.status,
       },

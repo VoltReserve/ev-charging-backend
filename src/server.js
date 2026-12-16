@@ -8,6 +8,8 @@ import adminRoutes from "./routes/adminRoutes.js";
 import stationRoutes from "./routes/stationRoutes.js";
 import chargerRoutes from "./routes/chargerRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
+import pushRoutes from "./routes/pushRoutes.js";
+import { isPushConfigured } from "./services/pushService.js";
 
 dotenv.config();
 
@@ -26,6 +28,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/stations", stationRoutes);
 app.use("/api/chargers", chargerRoutes);
 app.use("/api/bookings", bookingRoutes);
+app.use("/api/push", pushRoutes);
 
 const startServer = async () => {
   await connectDB();
@@ -36,6 +39,11 @@ const startServer = async () => {
     if (process.env.API_URL) {
       console.log(`Public URL: ${process.env.API_URL}`);
     }
+    console.log(
+      isPushConfigured()
+        ? "Web Push: configured"
+        : "Web Push: disabled (set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY)"
+    );
   });
 };
 

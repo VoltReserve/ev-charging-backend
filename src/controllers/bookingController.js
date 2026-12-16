@@ -5,6 +5,11 @@ import Station from "../models/Station.js";
 import generateBookingId from "../utils/generateBookingId.js";
 import { updateBookingStatuses } from "../jobs/bookingStatusJob.js";
 import {
+  buildNotification,
+  sendPushToOwner,
+  sendPushToRole,
+} from "../services/pushService.js";
+import {
   combineDateAndTime,
   filterAvailableSlots,
   generateDaySlots,
@@ -202,6 +207,31 @@ export const createBooking = async (req, res) => {
       status: "Upcoming",
     });
 
+    const endTimeLabel = `${String(endDateTime.getHours()).padStart(2, "0")}:${String(endDateTime.getMinutes()).padStart(2, "0")}`;
+
+    void sendPushToOwner({
+      role: "user",
+      ownerId: req.user.id,
+      payload: buildNotification({
+        title: "Booking confirmed",
+        body: `${station.stationName} · ${charger.chargerCode} on ${bookingDate} at ${startTime}`,
+        url: "/book/success",
+        tag: `booking-created-${booking.bookingId}`,
+        data: { bookingId: booking.bookingId },
+      }),
+    });
+
+    void sendPushToRole({
+      role: "admin",
+      payload: buildNotification({
+        title: "New booking",
+        body: `${booking.bookingId} at ${station.stationName} (${startTime}–${endTimeLabel})`,
+        url: "/admin/bookings",
+        tag: `admin-booking-created-${booking.bookingId}`,
+        data: { bookingId: booking.bookingId },
+      }),
+    });
+
     res.status(201).json({
       success: true,
       message: "Booking created successfully",
@@ -212,7 +242,7 @@ export const createBooking = async (req, res) => {
         charger: charger.chargerCode,
         bookingDate,
         startTime,
-        endTime: `${String(endDateTime.getHours()).padStart(2, "0")}:${String(endDateTime.getMinutes()).padStart(2, "0")}`,
+        endTime: endTimeLabel,
         totalMinutes: booking.totalMinutes,
         status: booking.status,
       },
@@ -300,6 +330,29 @@ export const cancelBooking = async (req, res) => {
 
     booking.status = "Cancelled";
     await booking.save();
+
+    void sendPushToOwner({
+      role: "user",
+      ownerId: booking.userId,
+      payload: buildNotification({
+        title: "Booking cancelled",
+        body: `${booking.bookingId} has been cancelled`,
+        url: "/book/station",
+        tag: `booking-cancelled-${booking.bookingId}`,
+        data: { bookingId: booking.bookingId },
+      }),
+    });
+
+    void sendPushToRole({
+      role: "admin",
+      payload: buildNotification({
+        title: "Booking cancelled",
+        body: `${booking.bookingId} was cancelled by the user`,
+        url: "/admin/bookings",
+        tag: `admin-booking-cancelled-${booking.bookingId}`,
+        data: { bookingId: booking.bookingId },
+      }),
+    });
 
     res.status(200).json({
       success: true,
